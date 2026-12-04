@@ -1,11 +1,12 @@
 import type {
-  AnalysisResponse,
+  AiEnvelope,
   Assignment,
   AutomationEvent,
   AutomationStatus,
   Brand,
   CompOff,
   Conflict,
+  ConflictExplainerResponse,
   CoverageRule,
   DayStatus,
   Employee,
@@ -14,6 +15,8 @@ import type {
   ExplainResponse,
   Holiday,
   Leave,
+  LeaveImpactResponse,
+  MonthlyReportResponse,
   OperatingCalendar,
   Pod,
   Process,
@@ -193,10 +196,24 @@ export const api = {
       { method: "POST", body: JSON.stringify({}) },
     ),
 
-  analysis: (rosterId: number) =>
-    request<AnalysisResponse>(`/rosters/${rosterId}/ai-analysis/`, {
+  // The three n8n endpoints answer HTTP 200 even when the workflow is down;
+  // callers must check `available` on the envelope, not the status code.
+  conflictExplainer: (rosterId: number) =>
+    request<AiEnvelope<ConflictExplainerResponse>>(
+      `/rosters/${rosterId}/conflict-explainer/`,
+      { method: "POST", body: JSON.stringify({}) },
+    ),
+
+  monthlyReport: (rosterId: number) =>
+    request<AiEnvelope<MonthlyReportResponse>>(
+      `/rosters/${rosterId}/monthly-report/`,
+      { method: "POST", body: JSON.stringify({}) },
+    ),
+
+  leaveImpact: (leaveId: number, body: { reason?: string; type?: string } = {}) =>
+    request<AiEnvelope<LeaveImpactResponse>>(`/leaves/${leaveId}/impact-analysis/`, {
       method: "POST",
-      body: JSON.stringify({}),
+      body: JSON.stringify(body),
     }),
 
   publish: (rosterId: number) =>

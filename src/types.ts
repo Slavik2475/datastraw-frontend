@@ -210,37 +210,62 @@ export interface ExplainResponse {
   detail?: string;
 }
 
-// The roster-ai-analysis workflow returns one object per conflict code, with
-// fields that vary by code (a leave conflict names an employee, a coverage gap
-// reports required/assigned staff).
-export interface AnalysisIssue {
-  employee?: string;
-  process?: string;
-  date?: string;
-  issue?: string;
-  impact?: string;
-  required_staff?: number;
-  assigned_staff?: number;
-  shortfall?: number;
-  [key: string]: unknown;
-}
+// Every n8n-backed endpoint answers HTTP 200 and reports success with
+// `available`. The shapes below are model output, so most containers stay open
+// (`unknown` / index signatures) and the UI renders them defensively.
+export type AiEnvelope<T> =
+  | ({ available: true; event?: number } & T)
+  | { available: false; event?: number; detail?: string };
 
+// POST /api/rosters/:id/conflict-explainer/
 export interface RosterAnalysis {
   summary?: string;
-  conflict_analysis?: Record<string, AnalysisIssue>;
-  recommendations?: Record<string, string[] | string>;
+  conflict_analysis?: Record<string, unknown>;
+  recommendations?: string[] | Record<string, string[] | string>;
   priority?: string;
   [key: string]: unknown;
 }
 
-export interface AnalysisResponse {
+export interface ConflictExplainerResponse {
   roster_id: number;
   month: number;
   year: number;
-  available: boolean;
-  event?: number;
-  detail?: string;
   analysis?: RosterAnalysis;
+}
+
+// POST /api/rosters/:id/monthly-report/
+export interface MonthlyReport {
+  executive_summary?: string;
+  overall_status?: string;
+  key_risks?: string[];
+  recommendations?: string[] | Record<string, string[] | string>;
+  [key: string]: unknown;
+}
+
+export interface MonthlyReportResponse {
+  report_id: number;
+  month: number;
+  year: number;
+  report?: MonthlyReport;
+}
+
+// POST /api/leaves/:id/impact-analysis/
+export interface LeaveImpact {
+  summary?: string;
+  // A paragraph on some runs, a block of counts on others.
+  impact?: string | Record<string, unknown>;
+  backup_recommendations?: unknown[];
+  uncovered_dates?: string[];
+  priority?: string;
+  manager_review_required?: boolean;
+  [key: string]: unknown;
+}
+
+export interface LeaveImpactResponse {
+  request_id: number;
+  employee: { id: number; name: string };
+  leave: { start_date: string; end_date: string; type: string };
+  analysis?: LeaveImpact;
 }
 
 export interface UnavailabilitySummary {

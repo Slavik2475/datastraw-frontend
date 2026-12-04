@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import type { Employee, Leave, Pod, Roster, UnavailabilitySummary } from "../types";
 import { formatDate, parseISODate, todayISO } from "../lib/dates";
+import { LeaveImpactPanel } from "../components/LeaveImpactPanel";
 import {
   Badge,
   Card,
@@ -34,6 +35,7 @@ export default function TeamPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<unknown>(null);
   const [summary, setSummary] = useState<UnavailabilitySummary | null>(null);
+  const [impactLeave, setImpactLeave] = useState<Leave | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -396,6 +398,7 @@ export default function TeamPage() {
                   <th>To</th>
                   <th>Type</th>
                   <th>Status</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -415,8 +418,21 @@ export default function TeamPage() {
                               : "slate"
                         }
                       >
+                                              
                         {leave.status.toLowerCase()}
                       </Badge>
+                    </td>
+                    <td className="nowrap">
+                      <button
+                        className="btn sm"
+                        onClick={() =>
+                          setImpactLeave((current) =>
+                            current?.id === leave.id ? null : leave,
+                          )
+                        }
+                      >
+                        {impactLeave?.id === leave.id ? "Hide impact" : "AI impact"}
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -425,6 +441,14 @@ export default function TeamPage() {
           </div>
         )}
       </Card>
+
+      {impactLeave ? (
+        <LeaveImpactPanel
+          key={impactLeave.id}
+          leave={impactLeave}
+          onClose={() => setImpactLeave(null)}
+        />
+      ) : null}
     </>
   );
 }

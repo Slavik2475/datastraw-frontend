@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { api, errorMessage } from "../api";
-import type { Conflict, ExplainResponse, Severity, Suggestion } from "../types";
+import type { Conflict, Severity, Suggestion } from "../types";
 import { formatDateWithYear } from "../lib/dates";
 import {
   SEVERITY_LABELS,
@@ -25,9 +25,6 @@ export function ConflictList({
 }) {
   const [severity, setSeverity] = useState<SeverityFilter>("ALL");
   const [showResolved, setShowResolved] = useState(false);
-  const [expanded, setExpanded] = useState<number | null>(null);
-  const [explanations, setExplanations] = useState<Record<number, ExplainResponse | "loading">>({});
-  const [explainError, setExplainError] = useState<Record<number, string>>({});
   const [resolveFor, setResolveFor] = useState<number | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const [suggestLoading, setSuggestLoading] = useState(false);
@@ -46,23 +43,6 @@ export function ConflictList({
   );
 
   const openCount = conflicts.filter((conflict) => !conflict.resolved).length;
-
-  async function explain(conflict: Conflict) {
-    setExpanded((current) => (current === conflict.id ? null : conflict.id));
-    if (explanations[conflict.id]) return;
-    setExplanations((current) => ({ ...current, [conflict.id]: "loading" }));
-    try {
-      const response = await api.explainConflict(rosterId, conflict.id);
-      setExplanations((current) => ({ ...current, [conflict.id]: response }));
-    } catch (error) {
-      setExplanations((current) => {
-        const next = { ...current };
-        delete next[conflict.id];
-        return next;
-      });
-      setExplainError((current) => ({ ...current, [conflict.id]: errorMessage(error) }));
-    }
-  }
 
   async function loadSuggestions(conflict: Conflict) {
     if (!conflict.process) return;
@@ -144,8 +124,6 @@ export function ConflictList({
       ) : (
         <div className="conflict-list">
           {filtered.map((conflict) => {
-            const explanation = explanations[conflict.id];
-            const isOpen = expanded === conflict.id;
             return (
               <article className="conflict" key={conflict.id}>
                 <div className="conflict-main">
@@ -163,27 +141,6 @@ export function ConflictList({
                     {conflict.process_name ? <span>{conflict.process_name}</span> : null}
                     {conflict.employee_name ? <span>{conflict.employee_name}</span> : null}
                   </div>
-
-                  {isOpen ? (
-                    <div className="explain">
-                      {!explanation || explanation === "loading" ? (
-                        <span className="loading" style={{ padding: 0 }}>
-                          <span className="spinner" />
-                          Asking the assistant…
-                        </span>
-                      ) : explanation.available && explanation.explanation ? (
-                        explanation.explanation
-                      ) : (
-                        <span className="muted">
-                          {explanation.detail ??
-                            "AI explanation is not available for this conflict."}
-                        </span>
-                      )}
-                      {explainError[conflict.id] ? (
-                        <div style={{ marginTop: 6 }}>{explainError[conflict.id]}</div>
-                      ) : null}
-                    </div>
-                  ) : null}
 
                   {resolveFor === conflict.id ? (
                     <div className="resolve-panel">
@@ -245,9 +202,6 @@ export function ConflictList({
                 </div>
 
                 <div className="conflict-actions">
-                  <button className="btn sm" onClick={() => explain(conflict)}>
-                    {isOpen ? "Hide" : "Explain"}
-                  </button>
                   {!conflict.resolved && conflict.process ? (
                     <button className="btn sm" onClick={() => loadSuggestions(conflict)}>
                       Find cover

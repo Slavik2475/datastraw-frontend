@@ -1,205 +1,96 @@
-import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
-import type { AnalysisIssue, AnalysisResponse } from "../types";
-import { formatDateWithYear } from "../lib/dates";
-import { prettyCode } from "../lib/labels";
-import { Badge, Empty, ErrorAlert, Loading } from "./ui";
+import type { ConflictExplainerResponse, RosterAnalysis } from "../types";
+import {
+  AiKeyValues,
+  AiPanel,
+  AiSection,
+  RecommendationList,
+  recommendationGroups,
+} from "./AiPanel";
+import { Badge, Empty } from "./ui";
 
-const KNOWN_FIELDS = new Set([
-  "employee",
-  "process",
-  "date",
-  "issue",
-  "impact",
-  "required_staff",
-  "assigned_staff",
-  "shortfall",
-]);
+const ANALYSIS_KEYS = new Set(["summary", "conflict_analysis", "recommendations", "priority"]);
 
 function priorityTone(priority: string | undefined): "red" | "amber" | "green" | "slate" {
   const value = (priority ?? "").toLowerCase();
   if (value === "critical" || value === "high") return "red";
-  if (value === "medium") return "amber";
+  if (value === "medium" || value === "normal") return "amber";
   if (value === "low") return "green";
   return "slate";
 }
 
-function isISODate(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}/.test(value);
-}
+function AnalysisBody({ analysis }: { analysis?: RosterAnalysis }) {
+  if (!analysis) {
+    return (
+      <div className="analysis-note">
+        <Empty title="No analysis returned">
+          The workflow replied without an analysis block. Try running it again.
+        </Empty>
+      </div>
+    );
+  }
 
-function renderValue(value: unknown): string {
-  if (Array.isArray(value)) return value.map(renderValue).join(", ");
-  if (value && typeof value === "object") return JSON.stringify(value);
-  return String(value);
-}
-
-function extraFields(issue: AnalysisIssue): [string, unknown][] {
-  return Object.entries(issue).filter(
-    ([key, value]) =>
-      !KNOWN_FIELDS.has(key) && value !== null && value !== undefined && value !== "",
+  const breakdown = analysis.conflict_analysis ?? {};
+  const extras = Object.fromEntries(
+    Object.entries(analysis).filter(([key]) => !ANALYSIS_KEYS.has(key)),
   );
-}
-
-function AnalysisIssueCard({ code, issue }: { code: string; issue: AnalysisIssue }) {
-  const extras = extraFields(issue);
-  const hasFigures =
-    issue.required_staff !== undefined || issue.assigned_staff !== undefined;
+  const groups = recommendationGroups(analysis.recommendations);
 
   return (
-    <article className="analysis-issue">
-      <div className="analysis-issue-head">
-        <span className="analysis-code">{prettyCode(code)}</span>
-        <span className="conflict-meta">
-          {issue.date ? (
-            <span>{isISODate(issue.date) ? formatDateWithYear(issue.date) : issue.date}</span>
-          ) : null}
-          {issue.employee ? <span>{issue.employee}</span> : null}
-          {issue.process ? <span>{issue.process}</span> : null}
-        </span>
-      </div>
-
-      {hasFigures ? (
-        <div className="analysis-figures">
-          <span>
-            <strong>{issue.assigned_staff ?? "—"}</strong> assigned
-          </span>
-          <span>
-            <strong>{issue.required_staff ?? "—"}</strong> required
-          </span>
-          {typeof issue.shortfall === "number" ? (
-            <span className="short">
-              <strong>{issue.shortfall}</strong> short
-            </span>
-          ) : null}
+    <>
+      {analysis.priority ? (
+        <div className="ai-status-row">
+          <Badge tone={priorityTone(analysis.priority)}>{analysis.priority} priority</Badge>
         </div>
       ) : null}
 
-      {issue.issue ? <p className="analysis-text">{issue.issue}</p> : null}
-      {issue.impact ? (
-        <p className="analysis-impact">
-          <span>Impact</span>
-          {issue.impact}
-        </p>
+      {analysis.summary ? (
+        <div className="analysis-summary">
+          <div className="analysis-label">Summary</div>
+          <p>{analysis.summary}</p>
+        </div>
       ) : null}
 
-      {extras.length > 0 ? (
-        <dl className="analysis-extras">
-          {extras.map(([key, value]) => (
-            <div key={key} style={{ display: "contents" }}>
-              <dt>{prettyCode(key)}</dt>
-              <dd>{renderValue(value)}</dd>
-            </div>
-          ))}
-        </dl>
+      {Object.keys(breakdown).length > 0 ? (
+        <AiSection label="Conflict breakdown">
+          <AiKeyValues data={breakdown} />
+        </AiSection>
       ) : null}
-    </article>
+
+      {Object.keys(extras).length > 0 ? (
+        <AiSection label="More detail">
+          <AiKeyValues data={extras} />
+        </AiSection>
+      ) : null}
+
+      {groups.length > 0 ? (
+        <AiSection label="Recommendations">
+          <RecommendationList groups={groups} />
+        </AiSection>
+      ) : null}
+
+      {!analysis.summary && Object.keys(breakdown).length === 0 && groups.length === 0 ? (
+        <div className="analysis-note">
+          <Empty title="No analysis content">
+            The workflow replied without a summary, breakdown or recommendations.
+          </Empty>
+        </div>
+      ) : null}
+    </>
   );
 }
 
 export function AnalysisPanel({ rosterId }: { rosterId: number }) {
-  const [data, setData] = useState<AnalysisResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<unknown>(null);
-
-  const run = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setData(await api.analysis(rosterId));
-    } catch (err) {
-      setError(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [rosterId]);
-
-  useEffect(() => {
-    void run();
-  }, [run]);
-
-  const analysis = data?.available ? data.analysis : undefined;
-  const issues = Object.entries(analysis?.conflict_analysis ?? {});
-  const recommendations = Object.entries(analysis?.recommendations ?? {});
-  const hasContent = Boolean(analysis?.summary) || issues.length > 0 || recommendations.length > 0;
-
   return (
-    <div className="analysis">
-      <div className="analysis-head">
-        <div>
-          <div className="analysis-title">
-            AI roster review
-            {analysis?.priority ? (
-              <Badge tone={priorityTone(analysis.priority)}>{analysis.priority} priority</Badge>
-            ) : null}
-          </div>
-          <p className="small muted">
-            Generated by the n8n analysis workflow from this roster&apos;s open conflicts.
-          </p>
-        </div>
-        <button className="btn sm" onClick={run} disabled={loading}>
-          {loading ? "Analysing…" : "Run again"}
-        </button>
-      </div>
-
-      {error ? (
-        <div className="analysis-note">
-          <ErrorAlert error={error} />
-        </div>
-      ) : null}
-
-      {loading && !data ? <Loading label="Asking the analysis workflow…" /> : null}
-
-      {!loading && data && !data.available ? (
-        <div className="analysis-note">
-          <div className="alert info">
-            <div>{data.detail ?? "AI analysis is not available for this roster."}</div>
-          </div>
-        </div>
-      ) : null}
-
-      {analysis ? (
-        <>
-          {analysis.summary ? (
-            <div className="analysis-summary">
-              <div className="analysis-label">Summary</div>
-              <p>{analysis.summary}</p>
-            </div>
-          ) : null}
-
-          {issues.length > 0 ? (
-            <div className="analysis-issues">
-              {issues.map(([code, issue]) => (
-                <AnalysisIssueCard key={code} code={code} issue={issue} />
-              ))}
-            </div>
-          ) : null}
-
-          {recommendations.length > 0 ? (
-            <div className="analysis-recs">
-              {recommendations.map(([code, value]) => {
-                const items = Array.isArray(value) ? value : [value];
-                return (
-                  <div key={code}>
-                    <div className="analysis-label">{prettyCode(code)}</div>
-                    <ul>
-                      {items.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
-            </div>
-          ) : null}
-
-          {!hasContent ? (
-            <Empty title="No analysis content">
-              The workflow replied without a summary, issues or recommendations.
-            </Empty>
-          ) : null}
-        </>
-      ) : null}
-    </div>
+    <AiPanel<ConflictExplainerResponse>
+      title="AI conflict review"
+      subtitle="The n8n conflict explainer reviews this roster's unresolved conflicts."
+      buttonLabel="Analyse conflicts"
+      runningLabel="Analysing roster…"
+      unavailableLabel="The conflict explainer is not available for this roster."
+      autoRun
+      run={() => api.conflictExplainer(rosterId)}
+      render={({ analysis }) => <AnalysisBody analysis={analysis} />}
+    />
   );
 }
