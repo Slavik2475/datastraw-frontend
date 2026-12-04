@@ -1,0 +1,29 @@
+# Netlify build for the Vite SPA.
+# The browser calls /api/*, and Netlify rewrites those requests to the Django
+# backend, so the deploy never depends on the backend's CORS allow-list.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+  NPM_FLAGS = "--no-audit --no-fund"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://datastraw-smart-roster-4b9s.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+# Client-side routes (/rosters/:id, /add, …) fall back to the SPA shell.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
