@@ -19,7 +19,7 @@ function priorityTone(priority: string | undefined): "red" | "amber" | "green" |
   return "slate";
 }
 
-function AnalysisBody({ analysis }: { analysis?: RosterAnalysis }) {
+export function AnalysisBody({ analysis }: { analysis?: RosterAnalysis }) {
   if (!analysis) {
     return (
       <div className="analysis-note">

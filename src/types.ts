@@ -189,7 +189,8 @@ export interface AutomationEvent {
   status: string;
   attempts: number;
   last_error: string;
-  response: string;
+  // Stored workflow reply: usually the parsed JSON object, empty on failures.
+  response: unknown;
   created_at: string;
 }
 

@@ -25,7 +25,7 @@ function statusTone(status: string): "green" | "amber" | "red" | "slate" {
   return "slate";
 }
 
-function ReportBody({ report }: { report?: MonthlyReport }) {
+export function ReportBody({ report }: { report?: MonthlyReport }) {
   if (!report) {
     return (
       <div className="analysis-note">

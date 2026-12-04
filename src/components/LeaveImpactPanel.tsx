@@ -22,7 +22,7 @@ function priorityTone(priority: string | undefined): "red" | "amber" | "green" |
   return "slate";
 }
 
-function ImpactBody({ analysis }: { analysis?: LeaveImpact }) {
+export function ImpactBody({ analysis }: { analysis?: LeaveImpact }) {
   if (!analysis) {
     return (
       <div className="analysis-note">
