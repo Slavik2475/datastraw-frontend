@@ -210,6 +210,39 @@ export interface ExplainResponse {
   detail?: string;
 }
 
+// The roster-ai-analysis workflow returns one object per conflict code, with
+// fields that vary by code (a leave conflict names an employee, a coverage gap
+// reports required/assigned staff).
+export interface AnalysisIssue {
+  employee?: string;
+  process?: string;
+  date?: string;
+  issue?: string;
+  impact?: string;
+  required_staff?: number;
+  assigned_staff?: number;
+  shortfall?: number;
+  [key: string]: unknown;
+}
+
+export interface RosterAnalysis {
+  summary?: string;
+  conflict_analysis?: Record<string, AnalysisIssue>;
+  recommendations?: Record<string, string[] | string>;
+  priority?: string;
+  [key: string]: unknown;
+}
+
+export interface AnalysisResponse {
+  roster_id: number;
+  month: number;
+  year: number;
+  available: boolean;
+  event?: number;
+  detail?: string;
+  analysis?: RosterAnalysis;
+}
+
 export interface UnavailabilitySummary {
   employee: number;
   statuses: number[];

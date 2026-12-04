@@ -1,4 +1,5 @@
 import type {
+  AnalysisResponse,
   Assignment,
   AutomationEvent,
   AutomationStatus,
@@ -191,6 +192,12 @@ export const api = {
       `/rosters/${rosterId}/conflicts/${conflictId}/explain/`,
       { method: "POST", body: JSON.stringify({}) },
     ),
+
+  analysis: (rosterId: number) =>
+    request<AnalysisResponse>(`/rosters/${rosterId}/ai-analysis/`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
 
   publish: (rosterId: number) =>
     request<Roster>(`/rosters/${rosterId}/publish/`, {

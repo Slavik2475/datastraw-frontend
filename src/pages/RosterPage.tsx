@@ -11,6 +11,7 @@ import type {
   RosterEntry,
 } from "../types";
 import { formatDateTime, monthLabel } from "../lib/dates";
+import { AnalysisPanel } from "../components/AnalysisPanel";
 import { ConflictList } from "../components/ConflictList";
 import { EntryDrawer } from "../components/EntryDrawer";
 import { RosterGrid } from "../components/RosterGrid";
@@ -48,7 +49,7 @@ export default function RosterPage() {
 
   const [view, setView] = useState<GroupView>("company");
   const [viewId, setViewId] = useState("");
-  const [tab, setTab] = useState<"schedule" | "conflicts">("schedule");
+  const [tab, setTab] = useState<"schedule" | "conflicts" | "ai">("schedule");
 
   const [loading, setLoading] = useState(true);
   const [entriesLoading, setEntriesLoading] = useState(true);
@@ -280,6 +281,12 @@ export default function RosterPage() {
           >
             Conflicts <span className="count">{openConflicts.length}</span>
           </button>
+          <button
+            className={`tab${tab === "ai" ? " active" : ""}`}
+            onClick={() => setTab("ai")}
+          >
+            AI review
+          </button>
         </div>
 
         {tab === "schedule" ? (
@@ -335,8 +342,10 @@ export default function RosterPage() {
               />
             )}
           </>
-        ) : (
+        ) : tab === "conflicts" ? (
           <ConflictList rosterId={roster.id} conflicts={conflicts} onChanged={refresh} />
+        ) : (
+          <AnalysisPanel rosterId={roster.id} />
         )}
       </Card>
 
